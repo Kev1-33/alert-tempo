@@ -3,7 +3,7 @@ name: Notification Tempo EDF
 
 on:
   schedule:
-	# 7h16 UTC = 8h16 heure de Paris en hiver (09h16 en été)
+  # 7h16 UTC = 8h16 heure de Paris en hiver (09h16 en été)
     - cron: '16 7 * * *'
   workflow_dispatch:
 
