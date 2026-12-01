@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Vérifier et notifier
         run: |
-          REPONSE=$(curl -s https://api-couleur-tempo.fr)
+          REPONSE=$(curl -s https://www.api-couleur-tempo.fr/api/jourTempo/tomorrow)
           CODE=$(echo "$REPONSE" | jq -r '.codeJour')
           DATE=$(echo "$REPONSE" | jq -r '.dateJour')
 
