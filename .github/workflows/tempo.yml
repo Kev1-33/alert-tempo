@@ -1,9 +1,9 @@
-name: Notif Tempo EDF (Blanc, Rouge & Inconnu)
-#version : 1.2
+name: Notification Tempo EDF
+#version : 2
 
 on:
   schedule:
-    # 7h16 UTC = 8h16 heure de Paris en hiver (10h00 en été)
+	# 7h16 UTC = 8h16 heure de Paris en hiver (09h16 en été)
     - cron: '16 7 * * *'
   workflow_dispatch:
 
@@ -11,27 +11,29 @@ jobs:
   verifier-tempo:
     runs-on: ubuntu-latest
     steps:
-      - name: Vérifier et notifier si Blanc, Rouge ou Inconnu
+      - name: Vérifier et notifier
         run: |
-          REPONSE=$(curl -s https://www.api-couleur-tempo.fr/api/jourTempo/tomorrow)
-          CODE=$(echo $REPONSE | jq -r '.codeJour')
-          DATE=$(echo $REPONSE | jq -r '.dateJour')
+          REPONSE=$(curl -s https://api-couleur-tempo.fr)
+          CODE=$(echo "$REPONSE" | jq -r '.codeJour')
+          DATE=$(echo "$REPONSE" | jq -r '.dateJour')
 
-          if [ "$CODE" = "1" ]; then
-            echo "Jour BLEU : aucune notification envoyée."
-          elif [ "$CODE" = "2" ]; then
-            curl -H "Title: ⚠️ Tempo Demain ($DATE) : BLANC" \
-                 -H "Priority: high" \
-                 -d "Demain sera un jour BLANC ⚪." \
-                 https://ntfy.sh/Alert-TEMPO-fr00-kev
+          # Si c'est Bleu (1), on arrête le script immédiatement sans rien envoyer
+          if [ "$CODE" = "1" ]; then exit 0; fi
+
+          # Sinon, on prépare le message selon la couleur
+          TITRE="❓ Tempo ($DATE) : INCONNU"
+          MSG="La couleur de demain n'est pas encore publiée. ❓"
+          PRIO="low"
+
+          if [ "$CODE" = "2" ]; then
+            TITRE="⚠️ Tempo ($DATE) : BLANC"
+            MSG="Demain sera un jour BLANC ⚪."
+            PRIO="high"
           elif [ "$CODE" = "3" ]; then
-            curl -H "Title: 🚨 ALERTE Tempo Demain ($DATE) : ROUGE" \
-                 -H "Priority: urgent" \
-                 -d "Attention : demain sera un jour ROUGE 🔴 !!" \
-                 https://ntfy.sh/Alert-TEMPO-fr00-kev
-          else
-            curl -H "Title: ❓ Tempo Demain ($DATE) : INCONNU" \
-                 -H "Priority: low" \
-                 -d "La couleur de demain n'est pas encore publiée par RTE." \
-                 https://ntfy.sh/Alert-TEMPO-fr00-kev
+            TITRE="🚨 ALERTE Tempo ($DATE) : ROUGE"
+            MSG="Attention : demain sera un jour ROUGE 🔴 !!"
+            PRIO="urgent"
           fi
+
+          # Un seul envoi à la fin (ajoutez votre sujet après ntfy.sh/)
+          curl -H "Title: $TITRE" -H "Priority: $PRIO" -d "$MSG" https://ntfy.sh/Alert-TEMPO-fr00-kev
