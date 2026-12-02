@@ -1,10 +1,10 @@
 name: Notification Tempo EDF
-#version : 2
+#version : 3
 
 on:
   schedule:
-  # 7h16 UTC = 8h16 heure de Paris en hiver (09h16 en été)
-    - cron: '16 7 * * *'
+  # 6h16 UTC = 7h16 heure de Paris en hiver (08h16 en été)
+    - cron: '16 6 * * *'
   workflow_dispatch:
 
 jobs:
@@ -13,19 +13,30 @@ jobs:
     steps:
       - name: Vérifier et notifier
         run: |
+          # Récupération du mois et du jour actuels au format MM-JJ
+          MOIS_JOUR=$(date -u +"%m-%d")
+
+          # Si on est hors de la période du 1er novembre (11-01) au 1er avril (04-01)
+          if [[ "$MOIS_JOUR" > "04-01" && "$MOIS_JOUR" < "11-01" ]]; then
+            echo "Hors période (du 1er nov au 1er avr). Arrêt du script."
+            exit 0
+          fi
+
           REPONSE=$(curl -s https://www.api-couleur-tempo.fr/api/jourTempo/tomorrow)
           CODE=$(echo "$REPONSE" | jq -r '.codeJour')
           DATE=$(echo "$REPONSE" | jq -r '.dateJour')
 
-          # Si c'est Bleu (1), on arrête le script immédiatement sans rien envoyer
-          if [ "$CODE" = "1" ]; then exit 0; fi
-
-          # Sinon, on prépare le message selon la couleur
+          # Valeur par défaut (si l'API renvoie autre chose ou tarde)
           TITRE="❓ Tempo ($DATE) : INCONNU"
           MSG="La couleur de demain n'est pas encore publiée. ❓"
           PRIO="low"
 
-          if [ "$CODE" = "2" ]; then
+          # Gestion des trois couleurs Tempo
+          if [ "$CODE" = "1" ]; then
+            TITRE="🔵 Tempo ($DATE) : BLEU"
+            MSG="Demain sera un jour BLEU 🔵."
+            PRIO="default"
+          elif [ "$CODE" = "2" ]; then
             TITRE="⚠️ Tempo ($DATE) : BLANC"
             MSG="Demain sera un jour BLANC ⚪."
             PRIO="high"
@@ -35,5 +46,5 @@ jobs:
             PRIO="urgent"
           fi
 
-          # Un seul envoi à la fin (ajoutez votre sujet après ntfy.sh/)
+          # Un seul envoi à la fin
           curl -H "Title: $TITRE" -H "Priority: $PRIO" -d "$MSG" https://ntfy.sh/Alert-TEMPO-fr00-kev
